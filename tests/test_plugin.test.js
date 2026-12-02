@@ -12,7 +12,7 @@ test('plugin.json exists and is valid', () => {
   
   const content = JSON.parse(fs.readFileSync(pluginPath, 'utf8'));
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-  assert.equal(content.name, 'antigravity-plugin-suggest-next-steps');
+  assert.equal(content.name, 'suggest-next-steps');
   assert.equal(content.version, pkg.version);
   assert.ok(content.displayName, 'displayName is required');
   assert.ok(content.description, 'description is required');

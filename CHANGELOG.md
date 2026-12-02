@@ -2,6 +2,13 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.1.3] - 2026-12-01
+
+### Improved
+- **Guaranteed Interactive Prompt Cards**: Strengthened turn-ending guidance so follow-up suggestions and confirmations always appear as clickable prompt cards directly in chat, delivering a seamless one-click workflow.
+- **Unified Plugin Identity**: Standardized the plugin identifier across installation and configuration for cleaner Antigravity App integration.
+- **Polished Documentation**: Refined interactive simulator wording in the overview for a clearer getting-started experience.
+
 ## [1.1.2] - 2026-11-27
 
 ### Improved
