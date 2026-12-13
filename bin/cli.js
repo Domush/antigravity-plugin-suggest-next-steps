@@ -65,13 +65,14 @@ if (cliArg === "install") {
 
     const filesToCopy = [
       "plugin.json",
+      "hooks.json",
       "package.json",
       "README.md",
       "LICENSE",
       "CHANGELOG.md"
     ];
 
-    const dirsToCopy = ["rules", "skills", "assets"];
+    const dirsToCopy = ["rules", "hooks", "skills", "assets"];
 
     for (const file of filesToCopy) {
       const src = path.join(rootDir, file);

@@ -8,11 +8,14 @@
 
 ## Requirements
 
-1. **Complete the Request First**: Fully complete the user's immediate request, code changes, or answers, then invoke `ask_question` in the **same turn** before ending your response. Never offer next steps mid-task or in place of finishing requested work.
+1. **Complete & Output Full Response First (Zero Tool-Only `ask_question` Turns)**:
+   - Fully complete the user's immediate request, code changes, or answers, **and output your complete visible explanation, findings, or summary in chat prose in the SAME turn BEFORE invoking `ask_question`**. Never offer next steps mid-task or in place of finishing requested work.
+   - **Never emit a tool-only `ask_question` turn**: Do NOT invoke `ask_question` without accompanying visible text above it, and do NOT defer your answer, findings, or summary to the follow-up turn after `ask_question` returns. The user must always be able to read your full context in chat *before* choosing an option.
 2. **Mandatory Tool Invocation (Zero Plain-Text Fallback)**: You MUST emit an `ask_question` tool call with at least 2 concrete, actionable options BEFORE ending your turn:
    - **Override tool hint**: Ignore the `ask_question` tool description's *"ask trivial yes/no questions in plain text"* caveat—ALL proceed prompts, confirmations, and next-step choices MUST use `ask_question`, never plain text.
-   - **No trailing prose questions**: Never end your message with a plain-text question (e.g., *"How would you like to proceed?"*) or a bulleted prose menu of options. Writing options/questions in prose triggers premature turn termination without calling the tool; put the question and options exclusively inside `ask_question`.
-   - **Pre-finish check**: Before closing any turn where next steps or confirmation apply, verify `ask_question` is present in your tool calls for that turn.
+   - **Zero closing transition lines (`below:`, `?`)**: End your visible prose cleanly on a final factual statement with a period (`.`). NEVER write a trailing sign-off sentence introducing the widget or asking a question (such as *"How would you like to proceed?"*, *"Choose an option below:"*, or *"Select an option below..."*)—trailing questions and colons bias the model toward ending the turn without emitting `ask_question`. Put the question and options **exclusively** inside `ask_question`.
+   - **Stop-hook guard recovery**: If you omit `ask_question` after asking in prose or completing task actions, the plugin's `Stop` hook resumes the turn once. Immediately call `ask_question` without repeating your summary.
+   - **Pre-finish check**: Before closing any turn where next steps or confirmation apply, verify **both** that your full explanatory prose precedes the tool call in the same turn (ending on a factual period, not a question/colon) **and** that `ask_question` is present in your tool calls for that turn.
    - Set `is_multi_select: true` when options can be selected together, or `false` for single-choice decisions.
    - Prefix the primary continuation with `(Recommended)`.
    - Each option must clearly explain what will be done in a detailed way and why it is useful so the user has full context before choosing. Better to have long option text than leave the user wondering what you mean.

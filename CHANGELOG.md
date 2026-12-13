@@ -2,6 +2,19 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- **Automatic Turn-End Prompt Guard:** Added a lifecycle safeguard that detects when a turn finishes with a question or completed work without displaying interactive prompt cards, automatically prompting the assistant to render clickable options right away.
+
+### Improved
+- **Clean Prose Transitions:** Refined assistant guidance so summary explanations conclude cleanly right before clickable prompt cards appear, keeping follow-up choices reliable at the end of every turn.
+
+## [1.1.4] - 2026-12-06
+
+### Improved
+- **Context Before Every Prompt:** Ensures the assistant always displays its full answer, findings, or summary in chat before presenting interactive next-step prompt cards, giving you complete context before choosing an option.
+
 ## [1.1.3] - 2026-12-01
 
 ### Improved
