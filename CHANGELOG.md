@@ -2,6 +2,12 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.1] - 2026-12-21
+
+### Improved
+- **Smarter Prompt Guard Accuracy:** Refined turn-end detection to focus on real assistant prompts while cleanly ignoring quoted text, code examples, and neutral technical descriptions.
+- **Expanded Turn Coverage:** Recognizes a wider range of completed research, search, and coordination steps so interactive follow-up cards appear reliably at the end of every workflow.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added
