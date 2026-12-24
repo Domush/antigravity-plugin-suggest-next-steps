@@ -168,7 +168,7 @@ test('stop-guard catches dropped ask_question turns and respects loop-breakers a
   }
 });
 
-test('stop-guard regression checks: forward references, research turns, background wait, debug logging', () => {
+test('stop-guard regression checks: forward references, research turns, background wait, read-only hook', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sns-regression-'));
   const writeTranscript = (name, entries) => {
     const p = path.join(tmpDir, name);
@@ -260,8 +260,7 @@ test('stop-guard regression checks: forward references, research turns, backgrou
       {}
     );
 
-    // 5. Opt-in SNS_DEBUG=1 writes a compact JSON line without altering stdout
-    const debugLogPath = path.join(tmpDir, 'stop-guard-debug.log');
+    // 5. CLI execution returns clean JSON without performing filesystem writes
     const stdoutContinue = execFileSync(process.execPath, [path.join(ROOT, 'hooks', 'stop-guard.js')], {
       input: JSON.stringify({
         terminationReason: 'NO_TOOL_CALL',
@@ -269,7 +268,6 @@ test('stop-guard regression checks: forward references, research turns, backgrou
         fullyIdle: true,
         transcriptPath: tResearchOnly,
       }),
-      env: { ...process.env, SNS_DEBUG: '1', SNS_DEBUG_LOG: debugLogPath },
       encoding: 'utf8',
     });
     assert.equal(JSON.parse(stdoutContinue).decision, 'continue');
@@ -281,42 +279,16 @@ test('stop-guard regression checks: forward references, research turns, backgrou
         fullyIdle: true,
         transcriptPath: tActiveWait,
       }),
-      env: { ...process.env, SNS_DEBUG: '1', SNS_DEBUG_LOG: debugLogPath },
       encoding: 'utf8',
     });
     assert.deepEqual(JSON.parse(stdoutAllow), {});
 
-    const logLines = fs
-      .readFileSync(debugLogPath, 'utf8')
-      .trim()
-      .split(/\r?\n/)
-      .map((line) => JSON.parse(line));
-    assert.equal(logLines.length, 2);
-    assert.equal(logLines[0].decision, 'continue');
-    assert.equal(logLines[0].reason, 'missing_next_steps_after_work');
-    assert.equal(logLines[0].actionToolCount, 2);
-    assert.equal(logLines[0].transcriptFile, 'research-only.jsonl');
-    assert.ok(typeof logLines[0].timestamp === 'string');
-    assert.equal(logLines[1].decision, 'allow');
-    assert.equal(logLines[1].reason, 'background_wait');
-    assert.equal(logLines[1].transcriptFile, 'active-wait.jsonl');
-
-    // 6. When SNS_DEBUG is unset, no debug log file is written
-    const unusedLogPath = path.join(tmpDir, 'should-not-exist.log');
-    const envWithoutDebug = { ...process.env, SNS_DEBUG_LOG: unusedLogPath };
-    delete envWithoutDebug.SNS_DEBUG;
-    const stdoutNoDebug = execFileSync(process.execPath, [path.join(ROOT, 'hooks', 'stop-guard.js')], {
-      input: JSON.stringify({
-        terminationReason: 'NO_TOOL_CALL',
-        continuationActive: false,
-        fullyIdle: true,
-        transcriptPath: tResearchOnly,
-      }),
-      env: envWithoutDebug,
-      encoding: 'utf8',
-    });
-    assert.equal(JSON.parse(stdoutNoDebug).decision, 'continue');
-    assert.equal(fs.existsSync(unusedLogPath), false);
+    // 6. Hook source contains no filesystem write/delete or debug logging code
+    const hookSource = fs.readFileSync(path.join(ROOT, 'hooks', 'stop-guard.js'), 'utf8');
+    assert.doesNotMatch(
+      hookSource,
+      /\b(?:appendFileSync|writeFileSync|rmSync|mkdirSync|unlinkSync|writeDebugLog|SNS_DEBUG)\b/
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

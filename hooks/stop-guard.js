@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,24 +41,6 @@ const TRAILING_PROMPT_PATTERNS = [
   /(?:below|options?|next steps?)\s*[:.]\s*$/i,
   /(?:^|\n)\s*(?:[-*]|\d+\.)\s+\(Recommended\)\s+/i,
 ];
-
-function writeDebugLog({ decision, reason, actionToolCount = 0, transcriptPath = "" }) {
-  if (process.env.SNS_DEBUG !== "1") return;
-  try {
-    const logPath =
-      process.env.SNS_DEBUG_LOG || path.join(os.tmpdir(), "suggest-next-steps-stop-guard.log");
-    const record = {
-      timestamp: new Date().toISOString(),
-      decision,
-      reason,
-      actionToolCount,
-      transcriptFile: transcriptPath ? path.basename(transcriptPath) : "",
-    };
-    fs.appendFileSync(logPath, `${JSON.stringify(record)}\n`, "utf8");
-  } catch {
-    // Diagnostic logging must never break fail-open hook execution
-  }
-}
 
 function extractToolNames(entry) {
   const names = [];
@@ -115,30 +96,16 @@ export function hasTrailingProsePrompt(text) {
 }
 
 export function evaluateStopGuard(input) {
-  const finish = (result, reasonCode, actionToolCount = 0, transcriptPath = "") => {
-    writeDebugLog({
-      decision: result.decision || "allow",
-      reason: reasonCode,
-      actionToolCount,
-      transcriptPath,
-    });
-    return result;
-  };
-
-  if (!input || typeof input !== "object") return finish({}, "invalid_input");
-  if (input.terminationReason && input.terminationReason !== "NO_TOOL_CALL") {
-    return finish({}, "termination_reason");
-  }
-  if (input.continuationActive === true) return finish({}, "continuation_active");
-  if (input.fullyIdle === false) return finish({}, "not_fully_idle");
+  if (!input || typeof input !== "object") return {};
+  if (input.terminationReason && input.terminationReason !== "NO_TOOL_CALL") return {};
+  if (input.continuationActive === true) return {};
+  if (input.fullyIdle === false) return {};
 
   const transcriptPath = String(input.transcriptPath || "").trim();
-  if (!transcriptPath || /[/\\]subagents[/\\]/i.test(transcriptPath)) {
-    return finish({}, "subagent_or_missing_transcript", 0, transcriptPath);
-  }
+  if (!transcriptPath || /[/\\]subagents[/\\]/i.test(transcriptPath)) return {};
 
   const entries = parseJsonLines(transcriptPath);
-  if (entries.length === 0) return finish({}, "empty_transcript", 0, transcriptPath);
+  if (entries.length === 0) return {};
 
   let segmentStartIdx = -1;
   let lastUserIdx = -1;
@@ -162,9 +129,7 @@ export function evaluateStopGuard(input) {
   const turnEntries = segmentStartIdx >= 0 ? entries.slice(segmentStartIdx + 1) : entries;
   const lastUserText =
     String(input.lastUserInput || (lastUserIdx >= 0 ? entries[lastUserIdx]?.content : "") || "").trim();
-  if (OPT_OUT_PATTERN.test(lastUserText)) {
-    return finish({}, "user_opt_out", 0, transcriptPath);
-  }
+  if (OPT_OUT_PATTERN.test(lastUserText)) return {};
 
   let calledAskQuestion = false;
   let calledSubagentTool = false;
@@ -187,28 +152,17 @@ export function evaluateStopGuard(input) {
     }
   }
 
-  if (calledAskQuestion) {
-    return finish({}, "ask_question_called", actionToolCount, transcriptPath);
-  }
-  if (calledSubagentTool) {
-    return finish({}, "subagent_tool_called", actionToolCount, transcriptPath);
-  }
+  if (calledAskQuestion || calledSubagentTool) return {};
 
   const lastText = lastPlannerWithText ? resolveFullContent(lastPlannerWithText, transcriptPath) : "";
-  if (BACKGROUND_WAIT_PATTERN.test(lastText)) {
-    return finish({}, "background_wait", actionToolCount, transcriptPath);
-  }
+  if (BACKGROUND_WAIT_PATTERN.test(lastText)) return {};
 
   const missingPromptForProseQuestion = hasTrailingProsePrompt(lastText);
   const missingNextStepsAfterWork = actionToolCount >= 1 && lastText.trim().length > 0;
 
   if (!missingPromptForProseQuestion && !missingNextStepsAfterWork) {
-    return finish({}, "no_trigger", actionToolCount, transcriptPath);
+    return {};
   }
-
-  const triggerCode = missingPromptForProseQuestion
-    ? "missing_prompt_for_prose"
-    : "missing_next_steps_after_work";
 
   const reason = missingPromptForProseQuestion
     ? [
@@ -223,15 +177,10 @@ export function evaluateStopGuard(input) {
         "(prefix the primary continuation with `(Recommended)`).",
       ].join(" ");
 
-  return finish(
-    {
-      decision: "continue",
-      reason,
-    },
-    triggerCode,
-    actionToolCount,
-    transcriptPath
-  );
+  return {
+    decision: "continue",
+    reason,
+  };
 }
 
 function main() {
@@ -239,13 +188,11 @@ function main() {
   try {
     raw = fs.readFileSync(0, "utf8");
   } catch {
-    writeDebugLog({ decision: "allow", reason: "stdin_read_error" });
     process.stdout.write("{}\n");
     return;
   }
 
   if (!raw.trim()) {
-    writeDebugLog({ decision: "allow", reason: "empty_stdin" });
     process.stdout.write("{}\n");
     return;
   }
@@ -255,7 +202,6 @@ function main() {
     const result = evaluateStopGuard(input);
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } catch {
-    writeDebugLog({ decision: "allow", reason: "handler_error" });
     process.stdout.write("{}\n");
   }
 }

@@ -2,6 +2,11 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.2] - 2026-12-23
+
+### Improved
+- **Strictly Read-Only Turn Guard:** Streamlined the turn-end prompt guard to run purely in memory with zero file writes, maintaining a minimal permission footprint and cleaner security reviews.
+
 ## [1.2.1] - 2026-12-21
 
 ### Improved
