@@ -2,6 +2,11 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.4] - 2026-12-25
+
+### Fixed
+- **Clean Wrap-Up & Skip Handling:** The automatic turn-end prompt guard now recognizes skipped and wrap-up prompt responses (such as `User Skipped`, `done for now`, `finish for now`, `stop`, and `finished`), allowing closing replies to end cleanly without reprompting.
+
 ## [1.2.3] - 2026-12-25
 
 ### Improved

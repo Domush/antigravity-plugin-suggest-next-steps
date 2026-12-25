@@ -475,3 +475,23 @@ test('stop-guard catches zero-tool text replies and strips UTF-8 BOM on stdin', 
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('stop-guard allows closing reply after User Skipped or done/finish/stop ask_question answer', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sns-done-'));
+  const evalEntries = (name, entries) => {
+    const p = path.join(tmpDir, name);
+    fs.writeFileSync(p, entries.map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8');
+    return evaluateStopGuard({ terminationReason: 'NO_TOOL_CALL', continuationActive: false, fullyIdle: true, transcriptPath: p });
+  };
+  try {
+    const done = [
+      ['skipped.jsonl', 'A1: User Skipped'],
+      ['done-rec.jsonl', 'A1: (Recommended) Done for now — close the conversation'],
+      ['finish-rec.jsonl', 'A1: (Recommended) Finish for now (I will review the local commits in git first)'],
+      ['stop.jsonl', 'A1: stop'], ['finished.jsonl', 'A1: finished'],
+    ];
+    for (const [file, ans] of done) assert.deepEqual(evalEntries(file, [{ type: 'GENERIC', content: `Created At: t\n${ans}` }, { type: 'PLANNER_RESPONSE', content: 'All set.' }]), {}, file);
+    assert.equal(evalEntries('neg-task.jsonl', [{ type: 'GENERIC', content: 'Created At: t\nA1: Fix stop-guard.js so it skips firing' }, { type: 'PLANNER_RESPONSE', content: 'Fixed.' }]).decision, 'continue');
+    assert.equal(evalEntries('neg-new-user.jsonl', [{ type: 'GENERIC', content: 'Created At: t\nA1: User Skipped' }, { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Also check tests' }, { type: 'PLANNER_RESPONSE', content: 'Checked.' }]).decision, 'continue');
+  } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
+});

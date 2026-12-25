@@ -22,6 +22,10 @@ const SUBAGENT_TOOLS = new Set(["send_message"]);
 const OPT_OUT_PATTERN =
   /\b(no next steps|don'?t ask|do not ask|skip prompts?|no follow[- ]?up|just answer|without asking)\b/i;
 
+const USER_DONE_ANSWER_LINE_PATTERN = /^A\d+:\s*(.+)$/gm;
+const USER_DONE_ANSWER_PATTERN =
+  /^(?:\(Recommended\)\s+)?(?:(?:user\s+skipped|skipped)\s*|(?:done|finish(?:ed)?|good|all\s+set|set|stop|wrap(?:ping)?\s+up|close)\s+(?:for\s+now|here|with\s+this|the\s+conversation)\b|(?:done|finished|stop|all\s+done|that(?:'s| is)\s+all|nothing\s+else|no\s+thanks?|skip|cancel)\s*(?:[.!]*$|\s+[—–-]\s+))/i;
+
 const BACKGROUND_WAIT_PATTERN =
   /\b(?:(?:is|are|still|currently)\s+running\s+in\s+the\s+background|(?:i['’]ll|i\s+will|will|system\s+will)\s+notify\s+you\s+when\s+(?:it|they|the\s+\w+)\s+(?:finishes?|completes?|is\s+done|are\s+done)|waiting\s+for\s+(?:the\s+)?(?:task|build|command|render|job|process|subagent)\s+to\s+(?:finish|complete)|once\s+(?:it|the\s+(?:task|build|render|command|job|process|subagent))\s+(?:finishes|completes)\s*,?\s*(?:i['’]ll|i\s+will)|(?:i['’]ll|i\s+will)\s+report\s+back\s+(?:once|when))/i;
 
@@ -86,6 +90,15 @@ function stripMarkdownCodeAndQuotes(text) {
     .replace(/^[ \t]*>.*$/gm, "");
 }
 
+function isDoneOrSkippedAskQuestionResult(content) {
+  if (typeof content !== "string" || !content) return false;
+  for (const match of content.matchAll(USER_DONE_ANSWER_LINE_PATTERN)) {
+    const answer = match[1].trim();
+    if (answer && USER_DONE_ANSWER_PATTERN.test(answer)) return true;
+  }
+  return false;
+}
+
 export function hasTrailingProsePrompt(text) {
   const clean = String(text || "").trim();
   if (!clean) return false;
@@ -127,6 +140,13 @@ export function evaluateStopGuard(input) {
   }
 
   const turnEntries = segmentStartIdx >= 0 ? entries.slice(segmentStartIdx + 1) : entries;
+  if (
+    segmentStartIdx >= 0 &&
+    entries[segmentStartIdx]?.type === "GENERIC" &&
+    isDoneOrSkippedAskQuestionResult(entries[segmentStartIdx].content)
+  ) {
+    return {};
+  }
   const lastUserText =
     String(input.lastUserInput || (lastUserIdx >= 0 ? entries[lastUserIdx]?.content : "") || "").trim();
   if (OPT_OUT_PATTERN.test(lastUserText)) return {};
