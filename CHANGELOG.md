@@ -2,6 +2,13 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.3] - 2026-12-25
+
+### Improved
+- **Broader Turn-End Prompt Coverage:** Expanded the automatic turn-end prompt guard to catch any completed reply that omits clickable prompt cards, delivering consistent one-click follow-up choices across answers, explanations, and task summaries.
+- **Streamlined Same-Turn Guidance:** Refined assistant instructions to pair visible prose and interactive prompt cards cleanly in the same turn for a clearer, more natural reading flow.
+- **UTF-8 BOM Resilience:** Added automatic byte-order-mark handling so the turn-end guard reads inputs cleanly across Windows and cross-platform environments.
+
 ## [1.2.2] - 2026-12-23
 
 ### Improved

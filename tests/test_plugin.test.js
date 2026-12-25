@@ -30,7 +30,7 @@ test('rules/AGENTS.md exists and defines the protocol', () => {
   assert.match(content, /Complete & Output Full Response First/);
   assert.match(content, /Zero Tool-Only `ask_question` Turns/);
   assert.match(content, /Mandatory Tool Invocation/);
-  assert.match(content, /Zero closing transition lines/);
+  assert.match(content, /Emit prose and `ask_question` atomically in the same turn/);
   assert.match(content, /Stop-hook guard recovery/);
   assert.match(content, /Handling Skip/);
 });
@@ -364,6 +364,113 @@ test('stop-guard covers coordination/search tools, 2000-char window, and false-p
       }).decision,
       'continue'
     );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('stop-guard catches zero-tool text replies and strips UTF-8 BOM on stdin', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sns-broad-'));
+  const subagentsDir = path.join(tmpDir, 'subagents');
+  fs.mkdirSync(subagentsDir, { recursive: true });
+  const writeTranscript = (dir, name, entries) => {
+    const p = path.join(dir, name);
+    fs.writeFileSync(p, entries.map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8');
+    return p;
+  };
+
+  try {
+    // 1. Turn-1 zero-tool factual reply -> continue
+    const tFactualReply = writeTranscript(tmpDir, 'turn1-factual.jsonl', [
+      { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Explain the scope' },
+      { type: 'PLANNER_RESPONSE', content: 'I will handle this as a Quick documentation update.' },
+    ]);
+    const factualRes = evaluateStopGuard({
+      terminationReason: 'NO_TOOL_CALL',
+      continuationActive: false,
+      fullyIdle: true,
+      transcriptPath: tFactualReply,
+    });
+    assert.equal(factualRes.decision, 'continue');
+    assert.match(factualRes.reason, /text reply without calling `ask_question`/);
+
+    // 2. Turn-2 zero-tool meta-apology -> continue
+    const tApologyReply = writeTranscript(tmpDir, 'turn2-apology.jsonl', [
+      { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Continue' },
+      {
+        type: 'PLANNER_RESPONSE',
+        content: 'I accidentally ended the previous turn without invoking ask_question.',
+      },
+    ]);
+    const apologyRes = evaluateStopGuard({
+      terminationReason: 'NO_TOOL_CALL',
+      continuationActive: false,
+      fullyIdle: true,
+      transcriptPath: tApologyReply,
+    });
+    assert.equal(apologyRes.decision, 'continue');
+    assert.match(apologyRes.reason, /Do NOT repeat your reply or apologize in prose/);
+
+    // 3. Empty/whitespace-only reply -> allow stop
+    const tEmptyReply = writeTranscript(tmpDir, 'empty-reply.jsonl', [
+      { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Ping' },
+      { type: 'PLANNER_RESPONSE', content: '   ' },
+    ]);
+    assert.deepEqual(
+      evaluateStopGuard({
+        terminationReason: 'NO_TOOL_CALL',
+        continuationActive: false,
+        fullyIdle: true,
+        transcriptPath: tEmptyReply,
+      }),
+      {}
+    );
+
+    // 4. Subagent transcript path exemption -> allow stop
+    const tSubagentPath = writeTranscript(subagentsDir, 'worker.jsonl', [
+      { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Do task' },
+      { type: 'PLANNER_RESPONSE', content: 'Completed the delegated task.' },
+    ]);
+    assert.deepEqual(
+      evaluateStopGuard({
+        terminationReason: 'NO_TOOL_CALL',
+        continuationActive: false,
+        fullyIdle: true,
+        transcriptPath: tSubagentPath,
+      }),
+      {}
+    );
+
+    // 5. continuationActive=true loop-breaker on zero-tool reply -> allow stop
+    assert.deepEqual(
+      evaluateStopGuard({
+        terminationReason: 'NO_TOOL_CALL',
+        continuationActive: true,
+        fullyIdle: true,
+        transcriptPath: tFactualReply,
+      }),
+      {}
+    );
+
+    // 6. UTF-8 BOM-prefixed stdin parses cleanly (Windows PowerShell 5.1 piping)
+    const bomPayload = `\uFEFF${JSON.stringify({
+      terminationReason: 'NO_TOOL_CALL',
+      continuationActive: false,
+      fullyIdle: true,
+      transcriptPath: tFactualReply,
+    })}`;
+    const bomStdout = execFileSync(process.execPath, [path.join(ROOT, 'hooks', 'stop-guard.js')], {
+      input: bomPayload,
+      encoding: 'utf8',
+    });
+    assert.equal(JSON.parse(bomStdout).decision, 'continue');
+
+    // 7. UTF-8 BOM-only stdin returns empty object cleanly
+    const bomOnlyStdout = execFileSync(process.execPath, [path.join(ROOT, 'hooks', 'stop-guard.js')], {
+      input: '\uFEFF   \n',
+      encoding: 'utf8',
+    });
+    assert.deepEqual(JSON.parse(bomOnlyStdout), {});
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

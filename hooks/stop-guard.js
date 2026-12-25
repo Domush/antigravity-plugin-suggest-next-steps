@@ -54,7 +54,7 @@ function extractToolNames(entry) {
 
 function parseJsonLines(filePath) {
   if (!filePath || !fs.existsSync(filePath)) return [];
-  const raw = fs.readFileSync(filePath, "utf8");
+  const raw = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
   const out = [];
   for (const line of raw.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -157,25 +157,33 @@ export function evaluateStopGuard(input) {
   const lastText = lastPlannerWithText ? resolveFullContent(lastPlannerWithText, transcriptPath) : "";
   if (BACKGROUND_WAIT_PATTERN.test(lastText)) return {};
 
+  const trimmedText = lastText.trim();
+  if (!trimmedText) return {};
+
   const missingPromptForProseQuestion = hasTrailingProsePrompt(lastText);
-  const missingNextStepsAfterWork = actionToolCount >= 1 && lastText.trim().length > 0;
+  const missingNextStepsAfterWork = actionToolCount >= 1;
 
-  if (!missingPromptForProseQuestion && !missingNextStepsAfterWork) {
-    return {};
+  let reason;
+  if (missingPromptForProseQuestion) {
+    reason = [
+      "Next Steps Suggester Stop-Hook Guard: You ended your response with a question or option prompt in prose",
+      "without invoking the `ask_question` tool, leaving the user with no clickable choices.",
+      "Do NOT repeat your summary or write another prose question. Immediately invoke `ask_question` now with",
+      "at least 2 concrete, actionable options (prefix the best continuation with `(Recommended)`).",
+    ].join(" ");
+  } else if (missingNextStepsAfterWork) {
+    reason = [
+      "Next Steps Suggester Stop-Hook Guard: You completed task actions in this turn without calling `ask_question`.",
+      "Do NOT repeat your summary. Immediately invoke `ask_question` now to offer at least 2 logical next steps",
+      "(prefix the primary continuation with `(Recommended)`).",
+    ].join(" ");
+  } else {
+    reason = [
+      "Next Steps Suggester Stop-Hook Guard: You ended your turn with a text reply without calling `ask_question`.",
+      "Do NOT repeat your reply or apologize in prose. Immediately invoke `ask_question` now with",
+      "at least 2 concrete, actionable options (prefix the primary continuation with `(Recommended)`).",
+    ].join(" ");
   }
-
-  const reason = missingPromptForProseQuestion
-    ? [
-        "Next Steps Suggester Stop-Hook Guard: You ended your response with a question or option prompt in prose",
-        "without invoking the `ask_question` tool, leaving the user with no clickable choices.",
-        "Do NOT repeat your summary or write another prose question. Immediately invoke `ask_question` now with",
-        "at least 2 concrete, actionable options (prefix the best continuation with `(Recommended)`).",
-      ].join(" ")
-    : [
-        "Next Steps Suggester Stop-Hook Guard: You completed task actions in this turn without calling `ask_question`.",
-        "Do NOT repeat your summary. Immediately invoke `ask_question` now to offer at least 2 logical next steps",
-        "(prefix the primary continuation with `(Recommended)`).",
-      ].join(" ");
 
   return {
     decision: "continue",
@@ -192,13 +200,14 @@ function main() {
     return;
   }
 
-  if (!raw.trim()) {
+  const cleaned = raw.replace(/^\uFEFF/, "");
+  if (!cleaned.trim()) {
     process.stdout.write("{}\n");
     return;
   }
 
   try {
-    const input = JSON.parse(raw);
+    const input = JSON.parse(cleaned);
     const result = evaluateStopGuard(input);
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } catch {
