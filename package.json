@@ -1,7 +1,7 @@
 {
   "name": "antigravity-plugin-suggest-next-steps",
   "displayName": "Suggest Next Steps: A plugin for Google Antigravity App",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "Antigravity plugin that prompts interactive, clickable prompt chips proposing at least 2 logical next steps at turn conclusions",
   "type": "module",
   "license": "MIT",
@@ -30,7 +30,7 @@
   },
   "scripts": {
     "start": "node ./bin/cli.js",
-    "test": "node --test tests/test_plugin.test.js"
+    "test": "node --test tests/test_plugin.test.js tests/test_pause_guard.test.js"
   },
   "bin": {
     "antigravity-suggest-next-steps": "./bin/cli.js",

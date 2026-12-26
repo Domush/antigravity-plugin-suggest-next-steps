@@ -19,4 +19,4 @@
    - Set `is_multi_select: true` when options can be selected together, or `false` for single-choice decisions.
    - Prefix the primary continuation with `(Recommended)`.
    - Each option must clearly explain what will be done in a detailed way and why it is useful so the user has full context before choosing. Better to have long option text than leave the user wondering what you mean.
-3. **Handling Skip**: If the user skips or does not answer, treat this as confirmation that no further actions are desired and conclude the turn without reprompting.
+3. **Handling Skip, Pause, or Stop**: If the user skips, selects a wrap-up option, or directly asks to pause, wait, stop, hold off, or test it (for example, `"Pause here"`, `"wait"`, `"stop"`, or `"test it"`), treat the turn as exempt and conclude cleanly without calling `ask_question` or reprompting.

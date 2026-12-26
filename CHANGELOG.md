@@ -2,6 +2,11 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.5] - 2026-12-26
+
+### Fixed
+- **Respectful Pause, Wait, Stop & Test-It Requests:** The turn-end prompt guard and assistant guidance now recognize direct pause, wait, stop, hold, and `"test it"` requests (both in chat messages such as `"Pause here"` and in interactive prompt selections), letting the assistant conclude cleanly without triggering another prompt card.
+
 ## [1.2.4] - 2026-12-25
 
 ### Fixed

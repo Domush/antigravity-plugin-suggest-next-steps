@@ -22,9 +22,28 @@ const SUBAGENT_TOOLS = new Set(["send_message"]);
 const OPT_OUT_PATTERN =
   /\b(no next steps|don'?t ask|do not ask|skip prompts?|no follow[- ]?up|just answer|without asking)\b/i;
 
+const LEADING_FILLER =
+  "(?:(?:ok(?:ay)?|alright|yes|yeah|no|thanks?|thank\\s+you|please|just|let'?s|can\\s+you|could\\s+you|would\\s+you|will\\s+you|hey|hi|actually|for\\s+now)[,\\s—–-]+)*";
+const SUBJECT_PREFIX =
+  "(?:(?:i['’]?ll|i\\s+(?:will|want\\s+to|need\\s+to|would\\s+like\\s+to|'m\\s+going\\s+to|am\\s+going\\s+to)|we['’]?ll|we\\s+(?:will|should|need\\s+to|want\\s+to)|let\\s+me)\\s+)?";
+const PAUSE_VERB =
+  "(?:pause|wait|stop|hold\\s+(?:on|off|here|tight|up)|hold|stand\\s*by)";
+const PAUSE_FOLLOW =
+  "(?:[.,!?]*$|\\s+[—–-]\\s+|[—–]|[,;:]|\\s+(?:here|right\\s+here|there|a\\s+(?:sec|second|moment|bit|minute)|for\\s+(?:now|me|my|the|a\\s+(?:sec|second|moment|bit|minute)|it)|until|till|while|before|after|now|everything|work|working|all|this|it|and|so|please|on|up|by|back|off|first|then|right\\s+now|at\\s+this|when)\\b)";
+const LEADING_PAUSE_PATTERN = new RegExp(
+  `^${LEADING_FILLER}${SUBJECT_PREFIX}${PAUSE_VERB}${PAUSE_FOLLOW}`,
+  "i"
+);
+const STANDALONE_TEST_IT_PATTERN = new RegExp(
+  `^${LEADING_FILLER}${SUBJECT_PREFIX}test\\s+it(?:\\s+(?:first|myself|now|manually|locally|here|later|out|for\\s+now|before\\s+\\w+))?[.!?\\s]*$`,
+  "i"
+);
+const TRAILING_PAUSE_PATTERN =
+  /(?:[,;.!?]|\band\b|\bthen\b)\s*(?:please\s+|just\s+|let'?s\s+)?(?:pause|wait|stop)(?:\s+(?:here|right\s+here|there|for\s+now|and\s+wait|work|working|everything))?(?:\s+(?:until|till)\b[^.!?\n]*)?[.!?\s]*$/i;
+
 const USER_DONE_ANSWER_LINE_PATTERN = /^A\d+:\s*(.+)$/gm;
 const USER_DONE_ANSWER_PATTERN =
-  /^(?:\(Recommended\)\s+)?(?:(?:user\s+skipped|skipped)\s*|(?:done|finish(?:ed)?|good|all\s+set|set|stop|wrap(?:ping)?\s+up|close)\s+(?:for\s+now|here|with\s+this|the\s+conversation)\b|(?:done|finished|stop|all\s+done|that(?:'s| is)\s+all|nothing\s+else|no\s+thanks?|skip|cancel)\s*(?:[.!]*$|\s+[—–-]\s+))/i;
+  /^(?:(?:user\s+skipped|skipped)\s*|(?:done|finish(?:ed)?|good|all\s+set|set|stop|pause|wait|wrap(?:ping)?\s+up|close)\s+(?:for\s+now|here|with\s+this|the\s+conversation)\b|(?:done|finished|stop|pause|wait|hold\s+(?:on|off|here)|stand\s*by|all\s+done|that(?:'s| is)\s+all|nothing\s+else|no\s+thanks?|skip|cancel|test\s+it)\s*(?:[.!]*$|\s+[—–-]\s+|\s*\())/i;
 
 const BACKGROUND_WAIT_PATTERN =
   /\b(?:(?:is|are|still|currently)\s+running\s+in\s+the\s+background|(?:i['’]ll|i\s+will|will|system\s+will)\s+notify\s+you\s+when\s+(?:it|they|the\s+\w+)\s+(?:finishes?|completes?|is\s+done|are\s+done)|waiting\s+for\s+(?:the\s+)?(?:task|build|command|render|job|process|subagent)\s+to\s+(?:finish|complete)|once\s+(?:it|the\s+(?:task|build|render|command|job|process|subagent))\s+(?:finishes|completes)\s*,?\s*(?:i['’]ll|i\s+will)|(?:i['’]ll|i\s+will)\s+report\s+back\s+(?:once|when))/i;
@@ -90,11 +109,30 @@ function stripMarkdownCodeAndQuotes(text) {
     .replace(/^[ \t]*>.*$/gm, "");
 }
 
+function extractUserRequestText(content) {
+  const text = String(content || "").trim();
+  const match = text.match(/<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/i);
+  return (match ? match[1] : text).trim();
+}
+
+export function isPauseOrOptOutRequest(text) {
+  const clean = extractUserRequestText(text);
+  if (!clean) return false;
+  return (
+    OPT_OUT_PATTERN.test(clean) ||
+    LEADING_PAUSE_PATTERN.test(clean) ||
+    STANDALONE_TEST_IT_PATTERN.test(clean) ||
+    TRAILING_PAUSE_PATTERN.test(clean)
+  );
+}
+
 function isDoneOrSkippedAskQuestionResult(content) {
   if (typeof content !== "string" || !content) return false;
   for (const match of content.matchAll(USER_DONE_ANSWER_LINE_PATTERN)) {
-    const answer = match[1].trim();
-    if (answer && USER_DONE_ANSWER_PATTERN.test(answer)) return true;
+    const answer = match[1].trim().replace(/^\(Recommended\)\s+/i, "");
+    if (answer && (USER_DONE_ANSWER_PATTERN.test(answer) || isPauseOrOptOutRequest(answer))) {
+      return true;
+    }
   }
   return false;
 }
@@ -149,7 +187,7 @@ export function evaluateStopGuard(input) {
   }
   const lastUserText =
     String(input.lastUserInput || (lastUserIdx >= 0 ? entries[lastUserIdx]?.content : "") || "").trim();
-  if (OPT_OUT_PATTERN.test(lastUserText)) return {};
+  if (isPauseOrOptOutRequest(lastUserText)) return {};
 
   let calledAskQuestion = false;
   let calledSubagentTool = false;

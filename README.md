@@ -74,7 +74,7 @@ You click an option, and the agent immediately continues with that task. If you'
 * 🎯 **Smart Prioritization**: The single highest-leverage continuation (like running tests, updating docs, or staging a deployment) is tagged with `(Recommended)`.
 * ☑️ **Multi-Select Batching**: When multiple tasks can be handled together (e.g. write docs + commit + tag release), select all that apply.
 * 🛡️ **No Subagent Spam**: Strictly isolated to the main chat assistant. Background workers and subagents are barred from prompting you directly.
-* 🚪 **Respectful Skip**: If you skip or dismiss the prompt, the agent wraps up immediately with zero nagging.
+* 🚪 **Respectful Skip & Pause**: If you skip, dismiss the prompt, or ask the assistant to pause, wait, stop, or test it, the turn wraps up cleanly with zero nagging.
 * 🔒 **100% Local & Private**: No analytics, no background telemetry, and zero runtime dependencies.
 
 ---
