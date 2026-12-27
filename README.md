@@ -72,9 +72,9 @@ You click an option, and the agent immediately continues with that task. If you'
 * 🛡️ **Guaranteed Prompt Cards**: An automatic turn-end guard catches missed prompt cards and ensures interactive choices actually appear whenever a reply finishes without clickable options.
 * 💬 **Full Context Up Front**: Always displays the complete answer, findings, or summary in chat before showing the interactive prompt card so you never have to guess what an option refers to.
 * 🎯 **Smart Prioritization**: The single highest-leverage continuation (like running tests, updating docs, or staging a deployment) is tagged with `(Recommended)`.
-* ☑️ **Multi-Select Batching**: When multiple tasks can be handled together (e.g. write docs + commit + tag release), select all that apply.
+* ☑️ **Multi-Select Batching**: Defaults to checkboxes whenever multiple follow-up actions can be combined (e.g. sync locally, update docs, commit, push, or tag), keeping each step separate so you can mix and match in one click instead of typing a custom reply.
 * 🛡️ **No Subagent Spam**: Strictly isolated to the main chat assistant. Background workers and subagents are barred from prompting you directly.
-* 🚪 **Respectful Skip & Pause**: If you skip, dismiss the prompt, or ask the assistant to pause, wait, stop, or test it, the turn wraps up cleanly with zero nagging.
+* 🚪 **Respectful Skip, Pause & Wrap-Up**: If you skip, dismiss the prompt, pick a wrap-up choice (such as ending here, wrapping up, or leaving things as-is), or ask the assistant to pause, wait, stop, or test it, the turn finishes cleanly with zero nagging.
 * 🔒 **100% Local & Private**: No analytics, no background telemetry, and zero runtime dependencies.
 
 ---

@@ -2,6 +2,13 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.6] - 2026-12-27
+
+### Improved
+- **Smarter Wrap-Up & End-Here Detection:** Recognizes compound and standalone closing choices such as `"end here"`, `"wrap up"`, `"close out"`, `"conclude"`, `"leave as-is"`, `"no further action needed"`, and colon-separated wrap-up selections so completed sessions end cleanly with zero extra prompt cards.
+- **More Accurate Action Guarding:** Distinguishes genuine pauses and wrap-ups from action instructions such as `"wait a moment and inspect..."`, `"pause here to fix..."`, or `"leave X as-is and review Y"` so follow-up prompt cards stay active when work is still underway.
+- **Multi-Select-First Follow-Up Cards:** Guides the assistant to default to checkboxes whenever two or more follow-up steps can be combined, presenting each step as its own option so you can mix and match actions without typing a custom reply.
+
 ## [1.2.5] - 2026-12-26
 
 ### Fixed

@@ -20,7 +20,13 @@ const ACTION_TOOLS = new Set([
 const SUBAGENT_TOOLS = new Set(["send_message"]);
 
 const OPT_OUT_PATTERN =
-  /\b(no next steps|don'?t ask|do not ask|skip prompts?|no follow[- ]?up|just answer|without asking)\b/i;
+  /\b(no next steps|don'?t ask|do not ask|skip prompts?|no follow[- ]?up|just answer|without asking)\b|(?:^|[\s,])don'?t\s+bother(?:[.!?\s]*$|\s+(?:with\s+(?:it|that|this)|for\s+now)\b)/i;
+
+const ACTION_VERB_SOURCE =
+  "(?:inspect|check|verify|re-?check|re-?run|re-?render|re-?voice|run|push|tag|test|deploy|review|publish|confirm|poll|retry|fix|update|edit|build|read|audit|open|send|commit|fetch|watch|monitor|query|look|refactor|patch|implement|write|add|remove|delete|debug|diagnose|investigate|create|generate|sync|install|apply|resolve|migrate|split|clean|start|execute|proceed|continue|tackle|draft|switch|stop\\s+the)\\b";
+
+const PAUSE_ACTION_VERB_SOURCE =
+  "(?:fix|update|edit|run|build|refactor|patch|implement|write|add|remove|delete|push|commit|tag|deploy|publish|debug|diagnose|investigate|create|generate|sync|install|apply|resolve|migrate|split|clean|re-?run|re-?render|re-?voice)\\b";
 
 const LEADING_FILLER =
   "(?:(?:ok(?:ay)?|alright|yes|yeah|no|thanks?|thank\\s+you|please|just|let'?s|can\\s+you|could\\s+you|would\\s+you|will\\s+you|hey|hi|actually|for\\s+now)[,\\s—–-]+)*";
@@ -34,16 +40,38 @@ const LEADING_PAUSE_PATTERN = new RegExp(
   `^${LEADING_FILLER}${SUBJECT_PREFIX}${PAUSE_VERB}${PAUSE_FOLLOW}`,
   "i"
 );
+const WAIT_AND_ACT_PATTERN = new RegExp(
+  `^${LEADING_FILLER}${SUBJECT_PREFIX}wait\\s+(?:a\\s+(?:sec|second|moment|bit|minute)|~?\\d+\\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes)|briefly|shortly)\\s+(?:and|then)\\s+${ACTION_VERB_SOURCE}`,
+  "i"
+);
+const PAUSE_TO_ACT_PATTERN = new RegExp(
+  `^${LEADING_FILLER}${SUBJECT_PREFIX}pause(?:\\s+(?:here|right\\s+here|now|for\\s+now))?\\s+to\\s+${PAUSE_ACTION_VERB_SOURCE}`,
+  "i"
+);
+const CLOSING_DIRECTIVE_PATTERN = new RegExp(
+  `^${LEADING_FILLER}${SUBJECT_PREFIX}(?:wrap(?:ping)?\\s+up|end|finish(?:ed)?|close(?:\\s+(?:it|this))?\\s+out|close|conclude)(?:[.!]*$|\\s+[—–-]\\s+|[—–]|\\s*[:;,(]|\\s+(?:here|right\\s+here|now|for\\s+now|for\\s+today|cleanly|as[- ]is|with\\s+(?:this|no\\s+further|no\\s+more|no\\s+additional)|without\\s+(?:further|making|creating|tagging|pushing|running|changing|touching)|(?:the|this)\\s+(?:session|conversation|task|chat|thread)|since|until|till|so\\s+(?:i|you|we)\\s+can|while\\s+(?:i|you|we|github|the))\\b)`,
+  "i"
+);
 const STANDALONE_TEST_IT_PATTERN = new RegExp(
   `^${LEADING_FILLER}${SUBJECT_PREFIX}test\\s+it(?:\\s+(?:first|myself|now|manually|locally|here|later|out|for\\s+now|before\\s+\\w+))?[.!?\\s]*$`,
   "i"
 );
-const TRAILING_PAUSE_PATTERN =
-  /(?:[,;.!?]|\band\b|\bthen\b)\s*(?:please\s+|just\s+|let'?s\s+)?(?:pause|wait|stop)(?:\s+(?:here|right\s+here|there|for\s+now|and\s+wait|work|working|everything))?(?:\s+(?:until|till)\b[^.!?\n]*)?[.!?\s]*$/i;
+const SATISFACTION_CLOSER_PATTERN =
+  /^(?:(?:ok(?:ay)?|alright|great|awesome|cool|nice|perfect|thanks?|thank\s+you)[,.\s!—–-]*)*(?:(?:it'?s|that'?s|this\s+is|everything\s+is)\s+)?(?:working\s+(?:great|well|good|now|perfectly)(?:\s*,?\s*now)?|looks?\s+(?:good|great|perfect)(?:\s*,?\s*now)?|all\s+good|sounds?\s+good|got\s+it|that\s+works|that\s+did\s+it)[.!?\s]*$/i;
+const TRAILING_CLOSE_PATTERN =
+  /(?:[,;.!?]|\band\b|\bthen\b)\s*(?:please\s+|just\s+|let'?s\s+)?(?:pause|wait|stop|wrap\s+up|end|finish|close(?:\s+(?:it|this))?\s+out|conclude)(?:\s+(?:here|right\s+here|there|now|for\s+now|for\s+today|and\s+wait|work|working|everything|this\s+(?:session|conversation|task)|the\s+(?:session|conversation|task)|cleanly))?(?:\s+(?:(?:until|till|while|so\s+(?:i|you|we)\s+can|before|as[- ]is|without|with\s+(?:no\s+further|no\s+more|no\s+additional)|to\s+(?:conserve|preserve|save|review|inspect|test|reload))\b(?:[^.!?\n]|\.(?!\s|$))*))?[.!?\s]*$/i;
+const NO_FURTHER_ACTION_PATTERN =
+  /\b(?:no\s+(?:further|more|additional)\s+(?:actions?|changes?|edits?|work|steps?|checks?)(?:\s+(?:needed|required|necessary))?|no\s+changes?\s+(?:needed|required|necessary)|nothing\s+(?:else|further|more)(?:\s+(?:needed|to\s+do))?)\b/i;
+const LEAVE_OR_KEEP_AS_IS_PATTERN =
+  /\b(?:leave|keep)\s+(?:(?:the|all|both|these|those|my|your)\s+(?:[^.;!?\n]|\.(?!\s|$)){1,80}?|[A-Za-z0-9_./-]+\s+v?\d+(?:\.\d+)*|it|this|that|everything|all|both)\s+(?:as[- ]is|as\s+(?:they\s+are|it\s+is)|untouched|unchanged)\b/i;
+const LEAVE_KEEP_THEN_ACT_PATTERN = new RegExp(
+  `\\b(?:leave|keep)\\b[^.!?\n]{0,120}?\\b(?:as[- ]is|as\\s+(?:they\\s+are|it\\s+is)|untouched|unchanged)\\b[^.!?\n]{0,40}?[,;]?\\s*(?:and|then)\\s+${ACTION_VERB_SOURCE}`,
+  "i"
+);
 
 const USER_DONE_ANSWER_LINE_PATTERN = /^A\d+:\s*(.+)$/gm;
 const USER_DONE_ANSWER_PATTERN =
-  /^(?:(?:user\s+skipped|skipped)\s*|(?:done|finish(?:ed)?|good|all\s+set|set|stop|pause|wait|wrap(?:ping)?\s+up|close)\s+(?:for\s+now|here|with\s+this|the\s+conversation)\b|(?:done|finished|stop|pause|wait|hold\s+(?:on|off|here)|stand\s*by|all\s+done|that(?:'s| is)\s+all|nothing\s+else|no\s+thanks?|skip|cancel|test\s+it)\s*(?:[.!]*$|\s+[—–-]\s+|\s*\())/i;
+  /^(?:(?:user\s+skipped|skipped)\s*|(?:done|finish(?:ed)?|good|all\s+set|set|stop|pause|wait|end|wrap(?:ping)?\s+up|close(?:\s+out)?|conclude)\s+(?:for\s+now|for\s+today|here|now|with\s+(?:this|no\s+further|no\s+more|no\s+additional)|without\s+(?:further|making|creating|tagging|pushing|running|changing|touching)|the\s+(?:session|conversation|task)|this\s+(?:session|conversation|task))\b|(?:done|finished|stop|pause|wait|end|wrap\s+up|close\s+out|conclude|hold\s+(?:on|off|here)|stand\s*by|all\s+done|that(?:'s| is)\s+all|nothing\s+else|no\s+thanks?|skip|cancel|test\s+it)\s*(?:[.!]*$|\s+[—–-]\s+|\s*[:;,(]))/i;
 
 const BACKGROUND_WAIT_PATTERN =
   /\b(?:(?:is|are|still|currently)\s+running\s+in\s+the\s+background|(?:i['’]ll|i\s+will|will|system\s+will)\s+notify\s+you\s+when\s+(?:it|they|the\s+\w+)\s+(?:finishes?|completes?|is\s+done|are\s+done)|waiting\s+for\s+(?:the\s+)?(?:task|build|command|render|job|process|subagent)\s+to\s+(?:finish|complete)|once\s+(?:it|the\s+(?:task|build|render|command|job|process|subagent))\s+(?:finishes|completes)\s*,?\s*(?:i['’]ll|i\s+will)|(?:i['’]ll|i\s+will)\s+report\s+back\s+(?:once|when))/i;
@@ -118,11 +146,16 @@ function extractUserRequestText(content) {
 export function isPauseOrOptOutRequest(text) {
   const clean = extractUserRequestText(text);
   if (!clean) return false;
+  if (OPT_OUT_PATTERN.test(clean)) return true;
+  if (WAIT_AND_ACT_PATTERN.test(clean) || PAUSE_TO_ACT_PATTERN.test(clean)) return false;
+  if (LEAVE_KEEP_THEN_ACT_PATTERN.test(clean)) return false;
   return (
-    OPT_OUT_PATTERN.test(clean) ||
     LEADING_PAUSE_PATTERN.test(clean) ||
+    CLOSING_DIRECTIVE_PATTERN.test(clean) ||
     STANDALONE_TEST_IT_PATTERN.test(clean) ||
-    TRAILING_PAUSE_PATTERN.test(clean)
+    SATISFACTION_CLOSER_PATTERN.test(clean) ||
+    TRAILING_CLOSE_PATTERN.test(clean) ||
+    NO_FURTHER_ACTION_PATTERN.test(clean)
   );
 }
 
@@ -130,7 +163,19 @@ function isDoneOrSkippedAskQuestionResult(content) {
   if (typeof content !== "string" || !content) return false;
   for (const match of content.matchAll(USER_DONE_ANSWER_LINE_PATTERN)) {
     const answer = match[1].trim().replace(/^\(Recommended\)\s+/i, "");
-    if (answer && (USER_DONE_ANSWER_PATTERN.test(answer) || isPauseOrOptOutRequest(answer))) {
+    if (!answer) continue;
+    if (
+      WAIT_AND_ACT_PATTERN.test(answer) ||
+      PAUSE_TO_ACT_PATTERN.test(answer) ||
+      LEAVE_KEEP_THEN_ACT_PATTERN.test(answer)
+    ) {
+      continue;
+    }
+    if (
+      USER_DONE_ANSWER_PATTERN.test(answer) ||
+      LEAVE_OR_KEEP_AS_IS_PATTERN.test(answer) ||
+      isPauseOrOptOutRequest(answer)
+    ) {
       return true;
     }
   }

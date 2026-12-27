@@ -32,6 +32,7 @@ test('rules/AGENTS.md exists and defines the protocol', () => {
   assert.match(content, /Mandatory Tool Invocation/);
   assert.match(content, /Emit prose and `ask_question` atomically in the same turn/);
   assert.match(content, /Stop-hook guard recovery/);
+  assert.match(content, /Default to multi-select/);
   assert.match(content, /Handling Skip/);
 });
 
