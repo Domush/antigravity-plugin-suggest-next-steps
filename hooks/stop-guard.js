@@ -34,10 +34,12 @@ const SUBJECT_PREFIX =
   "(?:(?:i['’]?ll|i\\s+(?:will|want\\s+to|need\\s+to|would\\s+like\\s+to|'m\\s+going\\s+to|am\\s+going\\s+to)|we['’]?ll|we\\s+(?:will|should|need\\s+to|want\\s+to)|let\\s+me)\\s+)?";
 const PAUSE_VERB =
   "(?:pause|wait|stop|hold\\s+(?:on|off|here|tight|up)|hold|stand\\s*by)";
+const STOP_GUARD_MARKER = "Next Steps Suggester Stop-Hook Guard:";
+
 const PAUSE_FOLLOW =
-  "(?:[.,!?]*$|\\s+[—–-]\\s+|[—–]|[,;:]|\\s+(?:here|right\\s+here|there|a\\s+(?:sec|second|moment|bit|minute)|for\\s+(?:now|me|my|the|a\\s+(?:sec|second|moment|bit|minute)|it)|until|till|while|before|after|now|everything|work|working|all|this|it|and|so|please|on|up|by|back|off|first|then|right\\s+now|at\\s+this|when)\\b)";
-const LEADING_PAUSE_PATTERN = new RegExp(
-  `^${LEADING_FILLER}${SUBJECT_PREFIX}${PAUSE_VERB}${PAUSE_FOLLOW}`,
+  "(?:[.,!?]*$|\\s+[—–-]\\s+|[—–]|[,;:]|\\s+(?:here|right\\s+here|there|a\\s+(?:sec|second|moment|bit|minute)|for\\s+(?:now|me|my|the|a\\s+(?:sec|second|moment|bit|minute)|it)|until|till|while|before|after|once|now|everything|work|working|all|this|it|and|so|please|on|up|by|back|off|first|then|right\\s+now|at\\s+this|when)\\b)";
+const SENTENCE_PAUSE_PATTERN = new RegExp(
+  `(?:^|[.!?\\n]\\s+)${LEADING_FILLER}${SUBJECT_PREFIX}${PAUSE_VERB}${PAUSE_FOLLOW}`,
   "i"
 );
 const WAIT_AND_ACT_PATTERN = new RegExp(
@@ -59,7 +61,7 @@ const STANDALONE_TEST_IT_PATTERN = new RegExp(
 const SATISFACTION_CLOSER_PATTERN =
   /^(?:(?:ok(?:ay)?|alright|great|awesome|cool|nice|perfect|thanks?|thank\s+you)[,.\s!—–-]*)*(?:(?:it'?s|that'?s|this\s+is|everything\s+is)\s+)?(?:working\s+(?:great|well|good|now|perfectly)(?:\s*,?\s*now)?|looks?\s+(?:good|great|perfect)(?:\s*,?\s*now)?|all\s+good|sounds?\s+good|got\s+it|that\s+works|that\s+did\s+it)[.!?\s]*$/i;
 const TRAILING_CLOSE_PATTERN =
-  /(?:[,;.!?]|\band\b|\bthen\b)\s*(?:please\s+|just\s+|let'?s\s+)?(?:pause|wait|stop|wrap\s+up|end|finish|close(?:\s+(?:it|this))?\s+out|conclude)(?:\s+(?:here|right\s+here|there|now|for\s+now|for\s+today|and\s+wait|work|working|everything|this\s+(?:session|conversation|task)|the\s+(?:session|conversation|task)|cleanly))?(?:\s+(?:(?:until|till|while|so\s+(?:i|you|we)\s+can|before|as[- ]is|without|with\s+(?:no\s+further|no\s+more|no\s+additional)|to\s+(?:conserve|preserve|save|review|inspect|test|reload))\b(?:[^.!?\n]|\.(?!\s|$))*))?[.!?\s]*$/i;
+  /(?:[,;.!?]|\band\b|\bthen\b)\s*(?:please\s+|just\s+|let'?s\s+)?(?:pause|wait|stop|wrap\s+up|end|finish|close(?:\s+(?:it|this))?\s+out|conclude)(?:\s+(?:here|right\s+here|there|now|for\s+now|for\s+today|and\s+wait|work|working|everything|this\s+(?:session|conversation|task)|the\s+(?:session|conversation|task)|cleanly))?(?:\s+(?:(?:until|till|while|so\s+(?:i|you|we)\s+can|before|as[- ]is|without|with\s+(?:no\s+further|no\s+more|no\s+additional)|to\s+(?:conserve|preserve|save|review|inspect|test|reload))\b(?:[^.!?\n]|\.(?!\s|$))*|after\s+(?:[^.!?\n]|\.(?!\s|$)){1,80}?\s+so\s+i\s+can\b(?:[^.!?\n]|\.(?!\s|$))*))?[.!?\s]*$/i;
 const NO_FURTHER_ACTION_PATTERN =
   /\b(?:no\s+(?:further|more|additional)\s+(?:actions?|changes?|edits?|work|steps?|checks?)(?:\s+(?:needed|required|necessary))?|no\s+changes?\s+(?:needed|required|necessary)|nothing\s+(?:else|further|more)(?:\s+(?:needed|to\s+do))?)\b/i;
 const LEAVE_OR_KEEP_AS_IS_PATTERN =
@@ -88,7 +90,8 @@ const FORWARD_REFERENCE_PATTERNS = [
 
 const TRAILING_PROMPT_PATTERNS = [
   /\?\s*$/,
-  /\b(how would you like to proceed|what would you like to do next|which option|select an option|choose (?:an option|how|below|your preferences)|would you like (?:to|me to)|ready for me to|let me know (?:how|if|which)|next steps?\s*:)\b[^.!?\n]*[:.?)]?\s*$/i,
+  /\b(?:how\s+(?:would\s+you|you(?:'d|\s+would))\s+like\s+(?:me\s+)?to\s+proceed|what\s+would\s+you\s+like\s+to\s+do\s+next|which\s+option|select\s+an\s+option|choose\s+(?:an\s+option|how|below|your\s+preferences)|would\s+you\s+like\s+(?:to|me\s+to)|ready\s+for\s+me\s+to|confirm\s+(?:how|whether|if|which)|let\s+me\s+know\s+(?:how|if|which|what|whether|where|and\s+(?:i|we)\s+will)|next\s+steps?\s*:)\b[^.!?\n]*[:.!?)]?\s*$/i,
+  /(?:,\s*|\bplease\s+|\bjust\s+)let\s+me\s+know\b[^.!?\n]*(?:[:.!?)]|\.\s*I\s+am\s+prepared\b[^.!?\n]*\.)\s*$/i,
   /(?:below|options?|next steps?)\s*[:.]\s*$/i,
   /(?:^|\n)\s*(?:[-*]|\d+\.)\s+\(Recommended\)\s+/i,
 ];
@@ -137,6 +140,24 @@ function stripMarkdownCodeAndQuotes(text) {
     .replace(/^[ \t]*>.*$/gm, "");
 }
 
+function stripParentheticals(text) {
+  let current = String(text || "");
+  let previous;
+  do {
+    previous = current;
+    current = current.replace(/\([^()\n]*\)/g, "");
+  } while (current !== previous);
+  return current.replace(/[ \t]{2,}/g, " ").trim();
+}
+
+function hasStopGuardMarker(entry) {
+  return (
+    entry?.type === "SYSTEM_MESSAGE" &&
+    typeof entry.content === "string" &&
+    entry.content.includes(STOP_GUARD_MARKER)
+  );
+}
+
 function extractUserRequestText(content) {
   const text = String(content || "").trim();
   const match = text.match(/<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/i);
@@ -149,12 +170,13 @@ export function isPauseOrOptOutRequest(text) {
   if (OPT_OUT_PATTERN.test(clean)) return true;
   if (WAIT_AND_ACT_PATTERN.test(clean) || PAUSE_TO_ACT_PATTERN.test(clean)) return false;
   if (LEAVE_KEEP_THEN_ACT_PATTERN.test(clean)) return false;
+  const withoutParentheticals = stripParentheticals(clean);
   return (
-    LEADING_PAUSE_PATTERN.test(clean) ||
+    SENTENCE_PAUSE_PATTERN.test(clean) ||
     CLOSING_DIRECTIVE_PATTERN.test(clean) ||
     STANDALONE_TEST_IT_PATTERN.test(clean) ||
     SATISFACTION_CLOSER_PATTERN.test(clean) ||
-    TRAILING_CLOSE_PATTERN.test(clean) ||
+    TRAILING_CLOSE_PATTERN.test(withoutParentheticals) ||
     NO_FURTHER_ACTION_PATTERN.test(clean)
   );
 }
@@ -194,7 +216,6 @@ export function hasTrailingProsePrompt(text) {
 export function evaluateStopGuard(input) {
   if (!input || typeof input !== "object") return {};
   if (input.terminationReason && input.terminationReason !== "NO_TOOL_CALL") return {};
-  if (input.continuationActive === true) return {};
   if (input.fullyIdle === false) return {};
 
   const transcriptPath = String(input.transcriptPath || "").trim();
@@ -209,20 +230,31 @@ export function evaluateStopGuard(input) {
     const entry = entries[i];
     if (entry?.type === "USER_INPUT" || entry?.source === "USER_EXPLICIT") {
       lastUserIdx = i;
-      segmentStartIdx = Math.max(segmentStartIdx, i);
+      if (segmentStartIdx < 0) segmentStartIdx = i;
       break;
     }
     if (
+      segmentStartIdx < 0 &&
       entry?.type === "GENERIC" &&
       typeof entry.content === "string" &&
       /\nA1:\s/.test(entry.content)
     ) {
       segmentStartIdx = i;
-      break;
     }
   }
 
   const turnEntries = segmentStartIdx >= 0 ? entries.slice(segmentStartIdx + 1) : entries;
+  if (input.continuationActive === true) {
+    const isAskResponseSegment =
+      segmentStartIdx >= 0 && entries[segmentStartIdx]?.type === "GENERIC";
+    const priorEntries =
+      segmentStartIdx >= 0 ? entries.slice(lastUserIdx + 1, segmentStartIdx) : [];
+    const guardFiredInCurrentSegment = turnEntries.some(hasStopGuardMarker);
+    const guardFiredEarlierInTurn = priorEntries.some(hasStopGuardMarker);
+    if (!isAskResponseSegment || guardFiredInCurrentSegment || !guardFiredEarlierInTurn) {
+      return {};
+    }
+  }
   if (
     segmentStartIdx >= 0 &&
     entries[segmentStartIdx]?.type === "GENERIC" &&

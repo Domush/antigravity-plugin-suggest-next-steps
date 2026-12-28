@@ -2,6 +2,12 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.7] - 2026-12-28
+
+### Improved
+- **Continuous Multi-Step Turn Protection:** Keeps interactive prompt protection active across every follow-up step within a multi-round conversation turn while still limiting retries to a single safeguard pass per reply.
+- **Sharper Prompt & Pause Filtering:** Catches additional prose invitations (such as `"let me know..."` variants and `"confirm how you'd like to proceed"`), recognizes `"pause after..."` and `"pause once..."` instructions with surrounding context, and avoids mistaking parenthetical notes inside active action choices for pause requests.
+
 ## [1.2.6] - 2026-12-27
 
 ### Improved

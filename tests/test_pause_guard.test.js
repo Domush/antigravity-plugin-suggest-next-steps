@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { evaluateStopGuard, isPauseOrOptOutRequest } from '../hooks/stop-guard.js';
+import {
+  evaluateStopGuard,
+  hasTrailingProsePrompt,
+  isPauseOrOptOutRequest,
+} from '../hooks/stop-guard.js';
 
 test('stop-guard respects pause, wait, stop, hold, and test-it requests without false positives', () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sns-pause-'));
@@ -233,6 +237,158 @@ test('stop-guard handles transcript-derived wrap-up/end-here exemptions and bloc
         `Expected continue for answer: ${ans}`
       );
     });
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('stop-guard remains active across ask_question rounds when continuationActive is true', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sns-cont-'));
+  const evalEntries = (name, entries, continuationActive = true) => {
+    const p = path.join(tmpDir, name);
+    fs.writeFileSync(p, entries.map((e) => JSON.stringify(e)).join('\n') + '\n', 'utf8');
+    return evaluateStopGuard({
+      terminationReason: 'NO_TOOL_CALL',
+      continuationActive,
+      fullyIdle: true,
+      transcriptPath: p,
+    });
+  };
+  const guardMsg = {
+    type: 'SYSTEM_MESSAGE',
+    source: 'SYSTEM',
+    content: 'Next Steps Suggester Stop-Hook Guard: You ended your turn without calling `ask_question`.',
+  };
+
+  try {
+    // 1. After guard -> ask_question -> A1 answer, continuationActive stays true in host;
+    //    the next completion omitting ask_question MUST still be caught.
+    const postAnswerRes = evalEntries('post-answer-missed.jsonl', [
+      { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Refresh registry and prepare batch' },
+      { type: 'PLANNER_RESPONSE', content: 'Refreshed registry.' },
+      guardMsg,
+      { type: 'PLANNER_RESPONSE', content: '', tool_calls: [{ name: 'ask_question' }] },
+      { type: 'GENERIC', content: 'Created At: t\nA1: Option 2, swap in token-tracker' },
+      { type: 'PLANNER_RESPONSE', content: '', tool_calls: [{ name: 'run_command' }] },
+      {
+        type: 'PLANNER_RESPONSE',
+        content: 'One update slot is open. Let me know which update should take slot #4.',
+      },
+    ]);
+    assert.equal(postAnswerRes.decision, 'continue');
+    assert.match(postAnswerRes.reason, /question or option prompt in prose/i);
+
+    // 2. If the guard ALREADY fired inside the current A1 segment, break the loop cleanly.
+    assert.deepEqual(
+      evalEntries('post-answer-loop-break.jsonl', [
+        { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Refresh registry' },
+        guardMsg,
+        { type: 'PLANNER_RESPONSE', content: '', tool_calls: [{ name: 'ask_question' }] },
+        { type: 'GENERIC', content: 'Created At: t\nA1: Continue' },
+        { type: 'PLANNER_RESPONSE', content: 'Summary without ask_question.' },
+        guardMsg,
+        { type: 'PLANNER_RESPONSE', content: 'Still no ask_question.' },
+      ]),
+      {}
+    );
+
+    // 3. Multi-round ask_question (guard -> A1 -> guard -> A2 -> missed stop) stays protected.
+    const round2Res = evalEntries('round2-missed.jsonl', [
+      { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Check the site' },
+      guardMsg,
+      { type: 'PLANNER_RESPONSE', content: '', tool_calls: [{ name: 'ask_question' }] },
+      { type: 'GENERIC', content: 'Created At: t\nA1: Convert image' },
+      guardMsg,
+      { type: 'PLANNER_RESPONSE', content: '', tool_calls: [{ name: 'ask_question' }] },
+      { type: 'GENERIC', content: 'Created At: t\nA1: Push gh-pages' },
+      { type: 'PLANNER_RESPONSE', content: 'Pushed gh-pages.' },
+    ]);
+    assert.equal(round2Res.decision, 'continue');
+
+    // 4. If another plugin's Stop hook set continuationActive=true (no guard marker prior to A1),
+    //    do not override it.
+    assert.deepEqual(
+      evalEntries('foreign-continuation.jsonl', [
+        { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Check the site' },
+        { type: 'SYSTEM_MESSAGE', source: 'SYSTEM', content: 'Other hook requested continuation.' },
+        { type: 'PLANNER_RESPONSE', content: '', tool_calls: [{ name: 'ask_question' }] },
+        { type: 'GENERIC', content: 'Created At: t\nA1: Continue' },
+        { type: 'PLANNER_RESPONSE', content: 'Done.' },
+      ]),
+      {}
+    );
+
+    // 5. Same USER_INPUT segment with continuationActive=true still allows stopping.
+    assert.deepEqual(
+      evalEntries('same-user-segment.jsonl', [
+        { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Check the site' },
+        { type: 'PLANNER_RESPONSE', content: 'Done.' },
+        guardMsg,
+        { type: 'PLANNER_RESPONSE', content: 'Still done.' },
+      ]),
+      {}
+    );
+
+    // 6. Real transcript pause-after / pause-once phrases and parenthetical action guards.
+    assert.equal(
+      isPauseOrOptOutRequest(
+        'those 15 subagents burned up nearly all of my tokens. pause after these 4 subagents finish so i can buy more tokens'
+      ),
+      true
+    );
+    assert.equal(
+      isPauseOrOptOutRequest('pause once you finish that as i have code changes incoming'),
+      true
+    );
+    assert.equal(
+      isPauseOrOptOutRequest('Finish the build and pause after these checks finish so I can restart'),
+      true
+    );
+    assert.equal(isPauseOrOptOutRequest('token are recharged. no need to pause'), false);
+    assert.equal(
+      isPauseOrOptOutRequest(
+        'Start implementing `v4.0.0` right now (note: with 11.2% remaining 5-hour quota, we will likely finish the recon + partial refactor and pause before QA/audit until quota resets).'
+      ),
+      false
+    );
+    assert.equal(
+      isPauseOrOptOutRequest(
+        'Keep local-only rendering and stop after visual QA of cover.png + storyboard_contact_sheet.jpg so you can approve before YouTube upload'
+      ),
+      false
+    );
+    assert.equal(
+      evalEntries(
+        'parenthetical-action.jsonl',
+        [
+          {
+            type: 'GENERIC',
+            content:
+              'Created At: t\nA1: Start implementing `v4.0.0` right now (note: with 11.2% remaining 5-hour quota, we will likely finish the recon + partial refactor and pause before QA/audit until quota resets).',
+          },
+          { type: 'PLANNER_RESPONSE', content: 'Started recon.' },
+        ],
+        false
+      ).decision,
+      'continue'
+    );
+
+    // 7. Real transcript "Let me know..." and "confirm how you'd like to proceed" prompt tails.
+    const promptTails = [
+      'One update slot is open. Let me know which update should take slot #4 before I start rendering.',
+      "Let me know which direction you'd like to take!",
+      "I don't see a mismatch in plugin.json, so let me know what version you expected or how you'd like it fixed.",
+      "If you'd prefer a different shade after viewing it live, let me know.",
+      'Once the session is reloaded, let me know and we will immediately proceed with Stage 1.',
+      "Before I invoke the image-generator subagent, please confirm how you'd like to proceed.",
+    ];
+    for (const tail of promptTails) {
+      assert.equal(hasTrailingProsePrompt(tail), true, `Expected prompt match for: ${tail}`);
+    }
+    assert.equal(
+      hasTrailingProsePrompt('All tests pass cleanly and the helper formats timestamps as expected.'),
+      false
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
