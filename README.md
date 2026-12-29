@@ -69,7 +69,7 @@ You click an option, and the agent immediately continues with that task. If you'
 ## Why You'll Love It
 
 * ⚡ **Zero Friction**: Eliminate the pause where you have to think about what to prompt next.
-* 🛡️ **Guaranteed Prompt Cards**: An automatic turn-end guard stays active across multi-step turns, catching missed prompt cards and plain-text invitations so clickable choices reliably appear without nagging loops.
+* 🛡️ **Guaranteed Prompt Cards**: An automatic turn-end guard stays active across multi-step workflows, catching missed prompt cards and direct questions—even after worker coordination or while background tasks run—so clickable choices reliably appear without nagging loops.
 * 💬 **Full Context Up Front**: Always displays the complete answer, findings, or summary in chat before showing the interactive prompt card so you never have to guess what an option refers to.
 * 🎯 **Smart Prioritization**: The single highest-leverage continuation (like running tests, updating docs, or staging a deployment) is tagged with `(Recommended)`.
 * ☑️ **Multi-Select Batching**: Defaults to checkboxes whenever multiple follow-up actions can be combined (e.g. sync locally, update docs, commit, push, or tag), keeping each step separate so you can mix and match in one click instead of typing a custom reply.

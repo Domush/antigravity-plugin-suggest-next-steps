@@ -131,17 +131,9 @@ test('stop-guard catches dropped ask_question turns and respects loop-breakers a
       {}
     );
 
-    // 6. Background wait / non-idle / subagent / user opt-out -> allow stop
+    // 6. Non-idle without prose prompt / user opt-out -> allow stop (prompt/send_message cases in test_prompt_filtering.test.js)
     assert.deepEqual(
-      evaluateStopGuard({ terminationReason: 'NO_TOOL_CALL', continuationActive: false, fullyIdle: false, transcriptPath: tDroppedQuestion }),
-      {}
-    );
-    const tSubagent = writeTranscript('subagent.jsonl', [
-      { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: 'Task' },
-      { type: 'PLANNER_RESPONSE', content: 'Done.', tool_calls: [{ name: 'send_message' }] },
-    ]);
-    assert.deepEqual(
-      evaluateStopGuard({ terminationReason: 'NO_TOOL_CALL', continuationActive: false, fullyIdle: true, transcriptPath: tSubagent }),
+      evaluateStopGuard({ terminationReason: 'NO_TOOL_CALL', continuationActive: false, fullyIdle: false, transcriptPath: tWorkNoPrompt }),
       {}
     );
     const tOptOut = writeTranscript('opt-out.jsonl', [

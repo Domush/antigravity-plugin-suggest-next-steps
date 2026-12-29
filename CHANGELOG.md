@@ -2,6 +2,12 @@
 
 All notable changes to the **Next Steps Suggester** plugin will be documented in this file.
 
+## [1.2.8] - 2026-12-28
+
+### Improved
+- **Direct Questions Always Get Prompt Cards:** Ensures explicit questions and invitations for input are always paired with clickable prompt cards—including after background worker coordination and while background tasks are still running—while keeping quiet status updates uninterrupted.
+- **More Accurate Invitation Detection:** Recognizes confirmation requests, `"choose what..."` / `"ready to wrap up..."` prompts, and `"let me know..."` messages containing version numbers or filenames, while ignoring neutral status lines such as `"presenting next steps."`.
+
 ## [1.2.7] - 2026-12-28
 
 ### Improved

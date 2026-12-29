@@ -17,8 +17,6 @@ const ACTION_TOOLS = new Set([
   "update_steps",
 ]);
 
-const SUBAGENT_TOOLS = new Set(["send_message"]);
-
 const OPT_OUT_PATTERN =
   /\b(no next steps|don'?t ask|do not ask|skip prompts?|no follow[- ]?up|just answer|without asking)\b|(?:^|[\s,])don'?t\s+bother(?:[.!?\s]*$|\s+(?:with\s+(?:it|that|this)|for\s+now)\b)/i;
 
@@ -60,8 +58,11 @@ const STANDALONE_TEST_IT_PATTERN = new RegExp(
 );
 const SATISFACTION_CLOSER_PATTERN =
   /^(?:(?:ok(?:ay)?|alright|great|awesome|cool|nice|perfect|thanks?|thank\s+you)[,.\s!—–-]*)*(?:(?:it'?s|that'?s|this\s+is|everything\s+is)\s+)?(?:working\s+(?:great|well|good|now|perfectly)(?:\s*,?\s*now)?|looks?\s+(?:good|great|perfect)(?:\s*,?\s*now)?|all\s+good|sounds?\s+good|got\s+it|that\s+works|that\s+did\s+it)[.!?\s]*$/i;
-const TRAILING_CLOSE_PATTERN =
-  /(?:[,;.!?]|\band\b|\bthen\b)\s*(?:please\s+|just\s+|let'?s\s+)?(?:pause|wait|stop|wrap\s+up|end|finish|close(?:\s+(?:it|this))?\s+out|conclude)(?:\s+(?:here|right\s+here|there|now|for\s+now|for\s+today|and\s+wait|work|working|everything|this\s+(?:session|conversation|task)|the\s+(?:session|conversation|task)|cleanly))?(?:\s+(?:(?:until|till|while|so\s+(?:i|you|we)\s+can|before|as[- ]is|without|with\s+(?:no\s+further|no\s+more|no\s+additional)|to\s+(?:conserve|preserve|save|review|inspect|test|reload))\b(?:[^.!?\n]|\.(?!\s|$))*|after\s+(?:[^.!?\n]|\.(?!\s|$)){1,80}?\s+so\s+i\s+can\b(?:[^.!?\n]|\.(?!\s|$))*))?[.!?\s]*$/i;
+const CLAUSE_TAIL = "(?:[^.!?\\n]|\\.(?!\\s|$))*";
+const TRAILING_CLOSE_PATTERN = new RegExp(
+  `(?:[,;.!?]|\\band\\b|\\bthen\\b)\\s*(?:please\\s+|just\\s+|let'?s\\s+)?(?:pause|wait|stop|wrap\\s+up|end|finish|close(?:\\s+(?:it|this))?\\s+out|conclude)(?:\\s+(?:here|right\\s+here|there|now|for\\s+now|for\\s+today|and\\s+wait|work|working|everything|this\\s+(?:session|conversation|task)|the\\s+(?:session|conversation|task)|cleanly))?(?:\\s+(?:(?:until|till|while|so\\s+(?:i|you|we)\\s+can|before|as[- ]is|without|with\\s+(?:no\\s+further|no\\s+more|no\\s+additional)|to\\s+(?:conserve|preserve|save|review|inspect|test|reload))\\b${CLAUSE_TAIL}|after\\s+(?:[^.!?\\n]|\\.(?!\\s|$)){1,80}?\\s+so\\s+i\\s+can\\b${CLAUSE_TAIL}))?[.!?\\s]*$`,
+  "i"
+);
 const NO_FURTHER_ACTION_PATTERN =
   /\b(?:no\s+(?:further|more|additional)\s+(?:actions?|changes?|edits?|work|steps?|checks?)(?:\s+(?:needed|required|necessary))?|no\s+changes?\s+(?:needed|required|necessary)|nothing\s+(?:else|further|more)(?:\s+(?:needed|to\s+do))?)\b/i;
 const LEAVE_OR_KEEP_AS_IS_PATTERN =
@@ -90,9 +91,15 @@ const FORWARD_REFERENCE_PATTERNS = [
 
 const TRAILING_PROMPT_PATTERNS = [
   /\?\s*$/,
-  /\b(?:how\s+(?:would\s+you|you(?:'d|\s+would))\s+like\s+(?:me\s+)?to\s+proceed|what\s+would\s+you\s+like\s+to\s+do\s+next|which\s+option|select\s+an\s+option|choose\s+(?:an\s+option|how|below|your\s+preferences)|would\s+you\s+like\s+(?:to|me\s+to)|ready\s+for\s+me\s+to|confirm\s+(?:how|whether|if|which)|let\s+me\s+know\s+(?:how|if|which|what|whether|where|and\s+(?:i|we)\s+will)|next\s+steps?\s*:)\b[^.!?\n]*[:.!?)]?\s*$/i,
-  /(?:,\s*|\bplease\s+|\bjust\s+)let\s+me\s+know\b[^.!?\n]*(?:[:.!?)]|\.\s*I\s+am\s+prepared\b[^.!?\n]*\.)\s*$/i,
-  /(?:below|options?|next steps?)\s*[:.]\s*$/i,
+  new RegExp(
+    `(?:\\b(?:how\\s+(?:would\\s+you|you(?:'d|\\s+would))\\s+like\\s+(?:me\\s+)?to\\b|what\\s+would\\s+you\\s+like\\s+to\\s+do\\s+next|which\\s+(?:option|of\\s+(?:these|those|the\\s+above))\\b|select\\s+an\\s+option\\b|choose\\s+(?:an\\s+option|how|what|which|one|below|your\\s+preferences)\\b|would\\s+you\\s+like\\s+(?:to|me\\s+to)\\b|ready\\s+(?:for\\s+me\\s+to|to\\s+(?:wrap\\s+up|proceed|start|kick\\s+off)\\s+or\\b)|please\\s+confirm\\b|confirm\\s+(?:how|whether|if|which)\\b|let\\s+me\\s+know\\s+(?:how|if|which|what|whether|where|when|who|to|and\\s+(?:i|we)\\s+will)\\b|next\\s+steps?\\s*:)|(?:^|[.!?\\n]\\s+|[,;—–-]\\s+)(?:just\\s+|first\\s+)?confirm\\s+(?:the|your|our|these|those|before)\\b)${CLAUSE_TAIL}[:.!?)]?\\s*$`,
+    "i"
+  ),
+  new RegExp(
+    `(?:,\\s*|\\bplease\\s+|\\bjust\\s+)let\\s+me\\s+know\\b${CLAUSE_TAIL}(?:[:.!?)]|\\.\\s*I\\s+am\\s+prepared\\b${CLAUSE_TAIL}\\.)\\s*$`,
+    "i"
+  ),
+  /(?:below|options?|next steps?)\s*:\s*$/i,
   /(?:^|\n)\s*(?:[-*]|\d+\.)\s+\(Recommended\)\s+/i,
 ];
 
@@ -216,7 +223,6 @@ export function hasTrailingProsePrompt(text) {
 export function evaluateStopGuard(input) {
   if (!input || typeof input !== "object") return {};
   if (input.terminationReason && input.terminationReason !== "NO_TOOL_CALL") return {};
-  if (input.fullyIdle === false) return {};
 
   const transcriptPath = String(input.transcriptPath || "").trim();
   if (!transcriptPath || /[/\\]subagents[/\\]/i.test(transcriptPath)) return {};
@@ -267,7 +273,6 @@ export function evaluateStopGuard(input) {
   if (isPauseOrOptOutRequest(lastUserText)) return {};
 
   let calledAskQuestion = false;
-  let calledSubagentTool = false;
   let actionToolCount = 0;
   let lastPlannerWithText = null;
 
@@ -279,7 +284,6 @@ export function evaluateStopGuard(input) {
 
     for (const toolName of extractToolNames(entry)) {
       if (toolName === "ask_question") calledAskQuestion = true;
-      if (SUBAGENT_TOOLS.has(toolName)) calledSubagentTool = true;
       if (ACTION_TOOLS.has(toolName)) actionToolCount += 1;
     }
     if (typeof entry.content === "string" && entry.content.trim().length > 0) {
@@ -287,15 +291,16 @@ export function evaluateStopGuard(input) {
     }
   }
 
-  if (calledAskQuestion || calledSubagentTool) return {};
+  if (calledAskQuestion) return {};
 
   const lastText = lastPlannerWithText ? resolveFullContent(lastPlannerWithText, transcriptPath) : "";
-  if (BACKGROUND_WAIT_PATTERN.test(lastText)) return {};
-
   const trimmedText = lastText.trim();
   if (!trimmedText) return {};
 
   const missingPromptForProseQuestion = hasTrailingProsePrompt(lastText);
+  if (!missingPromptForProseQuestion && input.fullyIdle === false) return {};
+  if (!missingPromptForProseQuestion && BACKGROUND_WAIT_PATTERN.test(lastText)) return {};
+
   const missingNextStepsAfterWork = actionToolCount >= 1;
 
   let reason;
